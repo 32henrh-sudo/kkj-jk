@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>FORBIDDEN</title>
+
+<style>
+:root {
+  --bg: #0f1115;
+  --panel: #161a21;
+  --tile: #262b36;
+  --tile-border: #343a46;
+  --text: #e5e7eb;
+  --muted: #9ca3af;
+  --accent: #22c55e;
+  --danger: #ef4444;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: radial-gradient(1200px 600px at top, #151924, var(--bg));
+  color: var(--text);
+  font-family: system-ui, -apple-system, Segoe UI, sans-serif;
+}
+
+.container {
+  max-width: 980px;
+  margin: 40px auto;
+  display: grid;
+  grid-template-columns: 1fr 320px;
+  gap: 48px;
+}
+
+h1 {
+  letter-spacing: 0.35em;
+  font-weight: 800;
+  margin: 0 0 14px;
+}
+
+.definition {
+  font-size: 18px;
+  margin-bottom: 12px;
+  color: #f3f4f6;
+}
+
+.constraints {
+  color: var(--danger);
+  font-size: 14px;
+  line-height: 1.7;
+  margin-bottom: 28px;
+}
+
+.grid {
+  display: grid;
+  grid-template-rows: repeat(5, 1fr);
+  gap: 12px;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: repeat(12, 48px);
+  gap: 6px;
+}
+
+.tile {
+  height: 48px;
+  background: linear-gradient(180deg, #2a2f3b, var(--tile));
+  border: 1px solid var(--tile-border);
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 18px;
+  text-transform: uppercase;
+}
+
+.right {
+  background: linear-gradient(180deg, #1b202c, var(--panel));
+  padding: 22px;
+  border-radius: 18px;
+  box-shadow: 0 20px 40px rgba(0,0,0,.35);
+}
+
+input {
+  width: 100%;
+  padding: 14px;
+  font-size: 16px;
+  border-radius: 10px;
+  border: none;
+  outline: none;
+  background: #0f131c;
+  color: var(--text);
+  text-align: center;
+}
+
+button {
+  width: 100%;
+  padding: 13px;
+  margin-top: 10px;
+  border-radius: 10px;
+  border: none;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.submit {
+  background: var(--accent);
+  color: #052e16;
+}
+
+.skip {
+  background: #262b36;
+  color: var(--muted);
+}
+
+.message {
+  margin-top: 14px;
+  min-height: 24px;
+  font-size: 14px;
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+  <div class="left">
+    <h1>FORBIDDEN</h1>
+    <div class="definition" id="definition"></div>
+    <div class="constraints" id="constraints"></div>
+    <div class="grid" id="grid"></div>
+  </div>
+
+  <div class="right">
+    <input id="guess" placeholder="Enter your guess" />
+    <button class="submit" onclick="submitGuess()">Submit</button>
+    <button class="skip" onclick="nextPuzzle()">Skip Puzzle</button>
+    <div class="message" id="message"></div>
+  </div>
+</div>
+
+<script>
+/* ---------- WORD BANK ---------- */
+const WORDS = [
+  { d: "A harsh or discordant mixture of sounds", a: "cacophony" },
+  { d: "Extreme attentiveness to detail", a: "fastidious" },
+  { d: "Sudden, sharp perception or insight", a: "perspicacity" },
+  { d: "A gloomy or pessimistic outlook", a: "moroseness" },
+  { d: "Careful or excessive concern with minor details", a: "pedantry" },
+  { d: "Excessively talkative in a rambling way", a: "garrulous" },
+  { d: "A person who behaves immorally without guilt", a: "reprobate" },
+  { d: "To express sorrow or regret openly", a: "lament" },
+  { d: "A strong dislike or hatred", a: "antipathy" },
+  { d: "Deliberate and careful forethought", a: "premeditation" }
+];
+
+/* ---------- DAILY SEED ---------- */
+function dailySeed() {
+  const d = new Date();
+  return d.getFullYear() * 10000 + (d.getMonth()+1)*100 + d.getDate();
+}
+
+function seededRandom(seed) {
+  return () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+}
+
+/* ---------- GAME STATE ---------- */
+const maxGuesses = 5;
+let puzzles = [];
+let puzzleIndex = 0;
+let puzzle, constraints, guessCount = 0;
+
+/* ---------- CONSTRAINTS ---------- */
+function generateConstraints(answer, rng) {
+  const rules = [];
+  const letters = new Set(answer);
+
+  if (rng() < 0.4 && !/(.)\1/.test(answer))
+    rules.push("No double letters");
+
+  if (rng() < 0.4 && !/[aeiou]/.test(answer))
+    rules.push("No vowels");
+
+  rules.push("Max length: 12");
+
+  const common = "etaoinshrdlc";
+  while (rules.filter(r=>r.startsWith("No letter")).length < 2) {
+    const l = common[Math.floor(rng()*common.length)];
+    if (!letters.has(l))
+      rules.push("No letter: " + l.toUpperCase());
+  }
+  return rules;
+}
+
+/* ---------- UI ---------- */
+function buildGrid() {
+  const grid = document.getElementById("grid");
+  grid.innerHTML = "";
+  for (let r = 0; r < maxGuesses; r++) {
+    const row = document.createElement("div");
+    row.className = "row";
+    for (let i = 0; i < 12; i++) {
+      row.appendChild(Object.assign(document.createElement("div"), { className: "tile" }));
+    }
+    grid.appendChild(row);
+  }
+}
+
+function violates(word) {
+  if (word.length > 12) return "Too long";
+  if (constraints.includes("No vowels") && /[aeiou]/.test(word)) return "Contains vowels";
+  if (constraints.includes("No double letters") && /(.)\1/.test(word)) return "Double letters";
+
+  for (let r of constraints) {
+    if (r.startsWith("No letter")) {
+      const l = r.slice(-1).toLowerCase();
+      if (word.includes(l)) return `Contains ${l.toUpperCase()}`;
+    }
+  }
+  return null;
+}
+
+/* ---------- GAME FLOW ---------- */
+function submitGuess() {
+  const input = document.getElementById("guess");
+  const word = input.value.toLowerCase().trim();
+  if (!word) return;
+
+  const error = violates(word);
+  if (error) {
+    message.textContent = "❌ " + error;
+    return;
+  }
+
+  [...word].forEach((l,i)=>{
+    if (i<12) document.querySelectorAll(".row")[guessCount].children[i].textContent=l;
+  });
+
+  guessCount++;
+  input.value="";
+
+  if (word === puzzle.a) {
+    message.textContent = "✅ Correct";
+    return setTimeout(nextPuzzle, 1500);
+  }
+
+  if (guessCount === maxGuesses) {
+    message.textContent = "❌ Answer: " + puzzle.a.toUpperCase();
+    setTimeout(nextPuzzle, 2200);
+  }
+}
+
+function nextPuzzle() {
+  puzzleIndex++;
+  if (puzzleIndex === puzzles.length) {
+    definition.textContent = "🎉 Daily complete. Come back tomorrow.";
+    constraintsEl.innerHTML = "";
+    grid.innerHTML = "";
+    return;
+  }
+  loadPuzzle();
+}
+
+function loadPuzzle() {
+  puzzle = puzzles[puzzleIndex];
+  guessCount = 0;
+
+  definition.textContent = "Definition: " + puzzle.d;
+  constraints = puzzle.rules;
+  constraintsEl.innerHTML = constraints.map(r=>"• "+r).join("<br>");
+  message.textContent = "";
+  guess.value = "";
+  buildGrid();
+}
+
+/* ---------- INIT ---------- */
+const rng = seededRandom(dailySeed());
+puzzles = [...WORDS]
+  .sort(()=>rng()-0.5)
+  .slice(0,5)
+  .map(p=>({ ...p, rules: generateConstraints(p.a, rng) }));
+
+const definition = document.getElementById("definition");
+const constraintsEl = document.getElementById("constraints");
+const message = document.getElementById("message");
+const guess = document.getElementById("guess");
+
+loadPuzzle();
+</script>
+</body>
+</html>
